@@ -1,0 +1,1559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Matrix Calculator — Rust Studio</title>
+  <style>
+    :root {
+      --bg: #f6f6f3;
+      --surface: #ffffff;
+      --surface-muted: #f0efe9;
+      --surface-hover: #e8e6de;
+      --border: #dcd9cf;
+      --border-strong: #bdb8aa;
+      --ink: #191917;
+      --ink-muted: #626058;
+      --accent: #1f4e78;
+      --accent-ink: #ffffff;
+      --accent-soft: rgba(31, 78, 120, 0.11);
+      --accent-row: rgba(31, 78, 120, 0.12);
+      --accent-col: rgba(29, 107, 87, 0.13);
+      --accent-cell: rgba(31, 78, 120, 0.22);
+      --ok: #1d6b57;
+      --ok-soft: rgba(29, 107, 87, 0.11);
+      --err: #a93226;
+      --err-soft: rgba(169, 50, 38, 0.10);
+      --bracket: #3b3a35;
+      --shadow: 0 1px 2px rgba(20, 20, 18, 0.05);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #141514;
+      --surface: #1c1d1b;
+      --surface-muted: #242623;
+      --surface-hover: #2d302c;
+      --border: #323530;
+      --border-strong: #494d46;
+      --ink: #ecebe6;
+      --ink-muted: #9f9e96;
+      --accent: #6aa4d9;
+      --accent-ink: #0f161d;
+      --accent-soft: rgba(106, 164, 217, 0.16);
+      --accent-row: rgba(106, 164, 217, 0.18);
+      --accent-col: rgba(78, 184, 152, 0.18);
+      --accent-cell: rgba(106, 164, 217, 0.28);
+      --ok: #5bc2a2;
+      --ok-soft: rgba(91, 194, 162, 0.14);
+      --err: #e06c60;
+      --err-soft: rgba(224, 108, 96, 0.15);
+      --bracket: #c9c7be;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px 18px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+
+    .engine-note {
+      font-size: 12px;
+      font-family: var(--mono);
+      color: var(--ink-muted);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      cursor: pointer;
+      transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    button.primary:hover:not(:disabled) {
+      filter: brightness(1.07);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .op-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .op-btn {
+      font-family: var(--mono);
+      font-size: 13px;
+      padding: 7px 12px;
+      background: var(--surface-muted);
+      border-color: transparent;
+    }
+
+    .op-btn[aria-pressed="true"] {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+
+    .compat-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .compat-badge {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: var(--ok-soft);
+      color: var(--ok);
+    }
+
+    .compat-badge.bad {
+      background: var(--err-soft);
+      color: var(--err);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .workspace.single-operand {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .panel-title {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .panel-title h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .shape-tag {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .steppers {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .stepper button {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      font-family: var(--mono);
+      font-size: 14px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .stepper span.dim-val {
+      min-width: 16px;
+      text-align: center;
+      font-family: var(--mono);
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .mini-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .mini-actions button {
+      padding: 4px 8px;
+    }
+
+    .matrix-scroll {
+      overflow-x: auto;
+      padding: 6px 2px;
+    }
+
+    .matrix-bracket {
+      position: relative;
+      display: inline-grid;
+      gap: 6px;
+      padding: 8px 14px;
+      margin: 0 auto;
+    }
+
+    .matrix-bracket::before,
+    .matrix-bracket::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 9px;
+      border-top: 2px solid var(--bracket);
+      border-bottom: 2px solid var(--bracket);
+      pointer-events: none;
+    }
+
+    .matrix-bracket::before {
+      left: 0;
+      border-left: 2px solid var(--bracket);
+      border-radius: 3px 0 0 3px;
+    }
+
+    .matrix-bracket::after {
+      right: 0;
+      border-right: 2px solid var(--bracket);
+      border-radius: 0 3px 3px 0;
+    }
+
+    .cell-input {
+      width: 64px;
+      min-width: 52px;
+      padding: 7px 6px;
+      text-align: right;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      color: var(--ink);
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      outline: none;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .cell-input:focus {
+      background: var(--surface);
+      border-color: var(--accent);
+    }
+
+    .cell-input.invalid {
+      border-color: var(--err);
+      background: var(--err-soft);
+    }
+
+    .cell-input.hl-row {
+      background: var(--accent-row);
+      border-color: var(--accent);
+    }
+
+    .cell-input.hl-col {
+      background: var(--accent-col);
+      border-color: var(--ok);
+    }
+
+    .cell-input.hl-both {
+      background: var(--accent-cell);
+      border-color: var(--accent);
+    }
+
+    .mid-column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 4px 0;
+    }
+
+    .op-symbol {
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      user-select: none;
+    }
+
+    .paste-box {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-muted);
+    }
+
+    .paste-box.open {
+      display: flex;
+    }
+
+    .paste-box textarea {
+      width: 100%;
+      min-height: 76px;
+      resize: vertical;
+      padding: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .paste-box-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .paste-error {
+      font-size: 12px;
+      color: var(--err);
+    }
+
+    .scalar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 8px 0;
+    }
+
+    .scalar-input-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .scalar-input {
+      width: 150px;
+      padding: 9px 10px;
+      font-family: var(--mono);
+      font-size: 15px;
+      color: var(--ink);
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .scalar-input:focus {
+      outline: none;
+      background: var(--surface);
+      border-color: var(--accent);
+    }
+
+    .result-grid-cell {
+      min-width: 64px;
+      padding: 8px 10px;
+      text-align: right;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink);
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .result-grid-cell:hover,
+    .result-grid-cell.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .result-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .inspector {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-muted);
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .inspector strong {
+      color: var(--ink);
+    }
+
+    .error-banner {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--err-soft);
+      color: var(--err);
+      font-size: 13px;
+      font-family: var(--mono);
+    }
+
+    .history-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .history-chip {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 6px 10px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .muted {
+      color: var(--ink-muted);
+      font-size: 12px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 820px) {
+      .workspace {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .mid-column {
+        flex-direction: row;
+        justify-content: space-between;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="brand">
+        <h1>Matrix Calculator</h1>
+        <span class="engine-note" id="engineStatus">Rust backend ready</span>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="themeToggle" aria-label="Toggle color theme">Theme: Auto</button>
+      </div>
+    </header>
+
+    <section class="toolbar" aria-label="Operations and compatibility">
+      <div class="op-group" role="group" aria-label="Matrix operation">
+        <button type="button" class="op-btn" data-op="add" aria-pressed="true">A + B</button>
+        <button type="button" class="op-btn" data-op="sub" aria-pressed="false">A − B</button>
+        <button type="button" class="op-btn" data-op="mul" aria-pressed="false">A × B</button>
+        <button type="button" class="op-btn" data-op="scale" aria-pressed="false">k · A</button>
+        <button type="button" class="op-btn" data-op="transpose" aria-pressed="false">Aᵀ</button>
+      </div>
+      <div class="compat-bar">
+        <span class="compat-badge" id="compatBadge">2×2 + 2×2 → 2×2</span>
+        <button type="button" id="matchDimsBtn" class="hidden">Match Dimensions</button>
+        <button type="button" id="calcNowBtn" class="primary">Calculate</button>
+      </div>
+    </section>
+
+    <section class="workspace" id="workspace">
+      <article class="panel" id="panelA">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2>Matrix A</h2>
+            <span class="shape-tag" id="shapeA">2×2</span>
+          </div>
+          <div class="steppers">
+            <div class="stepper">
+              <span>R</span>
+              <button type="button" data-dim="a-rows-dec" aria-label="Decrease Matrix A rows">−</button>
+              <span class="dim-val" id="aRowsVal">2</span>
+              <button type="button" data-dim="a-rows-inc" aria-label="Increase Matrix A rows">+</button>
+            </div>
+            <div class="stepper">
+              <span>C</span>
+              <button type="button" data-dim="a-cols-dec" aria-label="Decrease Matrix A columns">−</button>
+              <span class="dim-val" id="aColsVal">2</span>
+              <button type="button" data-dim="a-cols-inc" aria-label="Increase Matrix A columns">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="mini-actions">
+          <button type="button" data-fill="a:identity">Identity</button>
+          <button type="button" data-fill="a:random">Random</button>
+          <button type="button" data-fill="a:zero">Zero</button>
+          <button type="button" data-paste-toggle="a">Paste</button>
+        </div>
+        <div class="paste-box" id="pasteBoxA">
+          <textarea id="pasteInputA" placeholder="e.g. 1 2; 3 4  or  1, 2&#10;3, 4"></textarea>
+          <div class="paste-box-footer">
+            <span class="paste-error" id="pasteErrA"></span>
+            <div class="mini-actions">
+              <button type="button" data-paste-cancel="a">Cancel</button>
+              <button type="button" class="primary" data-paste-apply="a">Apply to A</button>
+            </div>
+          </div>
+        </div>
+        <div class="matrix-scroll">
+          <div class="matrix-bracket" id="gridA"></div>
+        </div>
+      </article>
+
+      <div class="mid-column" id="midColumn">
+        <div class="op-symbol" id="opSymbol">+</div>
+        <button type="button" id="swapBtn" title="Swap Matrix A and Matrix B">Swap A ⇄ B</button>
+      </div>
+
+      <article class="panel" id="panelB">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2 id="panelBTitle">Matrix B</h2>
+            <span class="shape-tag" id="shapeB">2×2</span>
+          </div>
+          <div class="steppers" id="steppersB">
+            <div class="stepper">
+              <span>R</span>
+              <button type="button" data-dim="b-rows-dec" aria-label="Decrease Matrix B rows">−</button>
+              <span class="dim-val" id="bRowsVal">2</span>
+              <button type="button" data-dim="b-rows-inc" aria-label="Increase Matrix B rows">+</button>
+            </div>
+            <div class="stepper">
+              <span>C</span>
+              <button type="button" data-dim="b-cols-dec" aria-label="Decrease Matrix B columns">−</button>
+              <span class="dim-val" id="bColsVal">2</span>
+              <button type="button" data-dim="b-cols-inc" aria-label="Increase Matrix B columns">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="mini-actions" id="actionsB">
+          <button type="button" data-fill="b:identity">Identity</button>
+          <button type="button" data-fill="b:random">Random</button>
+          <button type="button" data-fill="b:zero">Zero</button>
+          <button type="button" data-paste-toggle="b">Paste</button>
+        </div>
+        <div class="paste-box" id="pasteBoxB">
+          <textarea id="pasteInputB" placeholder="e.g. 5 6; 7 8  or  5, 6&#10;7, 8"></textarea>
+          <div class="paste-box-footer">
+            <span class="paste-error" id="pasteErrB"></span>
+            <div class="mini-actions">
+              <button type="button" data-paste-cancel="b">Cancel</button>
+              <button type="button" class="primary" data-paste-apply="b">Apply to B</button>
+            </div>
+          </div>
+        </div>
+        <div class="matrix-scroll" id="scrollB">
+          <div class="matrix-bracket" id="gridB"></div>
+        </div>
+        <div class="scalar-wrap hidden" id="scalarWrap">
+          <label class="muted" for="scalarInput">Scalar multiplier k</label>
+          <div class="scalar-input-row">
+            <input id="scalarInput" class="scalar-input" type="text" inputmode="decimal" value="2" />
+            <div class="mini-actions">
+              <button type="button" data-scalar="-1">−1</button>
+              <button type="button" data-scalar="0.5">0.5</button>
+              <button type="button" data-scalar="2">2</button>
+              <button type="button" data-scalar="10">10</button>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="panel" aria-live="polite">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>Result</h2>
+          <span class="shape-tag" id="resultShape">2×2</span>
+          <span class="engine-note" id="elapsedBadge"></span>
+        </div>
+        <div class="mini-actions">
+          <button type="button" id="sendToABtn">Send → A</button>
+          <button type="button" id="sendToBBtn">Send → B</button>
+          <button type="button" id="copyBtn">Copy</button>
+        </div>
+      </div>
+
+      <div id="resultError" class="error-banner hidden"></div>
+
+      <div class="matrix-scroll" id="resultScroll">
+        <div class="matrix-bracket" id="resultGrid"></div>
+      </div>
+
+      <div class="inspector" id="inspector">
+        Hover or click any result cell to inspect the contributing terms.
+      </div>
+    </section>
+
+    <section class="panel" id="historyPanel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>Recent Calculations</h2>
+          <span class="shape-tag" id="historyCount">0</span>
+        </div>
+        <button type="button" id="clearHistoryBtn">Clear</button>
+      </div>
+      <div class="history-list" id="historyList">
+        <span class="muted">No calculations recorded yet.</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const MAX_DIM = 8;
+      const MIN_DIM = 1;
+
+      const state = {
+        op: "add",
+        a: [
+          [1, 2],
+          [3, 4],
+        ],
+        b: [
+          [5, 6],
+          [7, 8],
+        ],
+        scalar: 2,
+        result: null,
+        activeCell: null,
+        history: [],
+        theme: "auto",
+      };
+
+      const opSymbols = {
+        add: "+",
+        sub: "−",
+        mul: "×",
+        scale: "·",
+        transpose: "ᵀ",
+      };
+
+      const el = {
+        themeToggle: document.getElementById("themeToggle"),
+        engineStatus: document.getElementById("engineStatus"),
+        compatBadge: document.getElementById("compatBadge"),
+        matchDimsBtn: document.getElementById("matchDimsBtn"),
+        calcNowBtn: document.getElementById("calcNowBtn"),
+        workspace: document.getElementById("workspace"),
+        midColumn: document.getElementById("midColumn"),
+        opSymbol: document.getElementById("opSymbol"),
+        swapBtn: document.getElementById("swapBtn"),
+        shapeA: document.getElementById("shapeA"),
+        shapeB: document.getElementById("shapeB"),
+        aRowsVal: document.getElementById("aRowsVal"),
+        aColsVal: document.getElementById("aColsVal"),
+        bRowsVal: document.getElementById("bRowsVal"),
+        bColsVal: document.getElementById("bColsVal"),
+        gridA: document.getElementById("gridA"),
+        gridB: document.getElementById("gridB"),
+        panelB: document.getElementById("panelB"),
+        panelBTitle: document.getElementById("panelBTitle"),
+        steppersB: document.getElementById("steppersB"),
+        actionsB: document.getElementById("actionsB"),
+        scrollB: document.getElementById("scrollB"),
+        scalarWrap: document.getElementById("scalarWrap"),
+        scalarInput: document.getElementById("scalarInput"),
+        pasteBoxA: document.getElementById("pasteBoxA"),
+        pasteBoxB: document.getElementById("pasteBoxB"),
+        pasteInputA: document.getElementById("pasteInputA"),
+        pasteInputB: document.getElementById("pasteInputB"),
+        pasteErrA: document.getElementById("pasteErrA"),
+        pasteErrB: document.getElementById("pasteErrB"),
+        resultShape: document.getElementById("resultShape"),
+        elapsedBadge: document.getElementById("elapsedBadge"),
+        resultError: document.getElementById("resultError"),
+        resultScroll: document.getElementById("resultScroll"),
+        resultGrid: document.getElementById("resultGrid"),
+        inspector: document.getElementById("inspector"),
+        sendToABtn: document.getElementById("sendToABtn"),
+        sendToBBtn: document.getElementById("sendToBBtn"),
+        copyBtn: document.getElementById("copyBtn"),
+        historyList: document.getElementById("historyList"),
+        historyCount: document.getElementById("historyCount"),
+        clearHistoryBtn: document.getElementById("clearHistoryBtn"),
+      };
+
+      let debounceTimer = null;
+      let activeAbort = null;
+      let lastFormatted = "";
+
+      function normZero(n) {
+        return n === 0 ? 0 : n;
+      }
+
+      function formatNum(val) {
+        if (val === 0) return "0";
+        const abs = Math.abs(val);
+        if (Number.isInteger(val) && abs < 1e15) {
+          return String(val);
+        }
+        if (abs >= 1e-4 && abs < 1e12) {
+          let s = val.toFixed(6).replace(/\.?0+$/, "");
+          return s === "-0" ? "0" : s;
+        }
+        return val.toExponential(4);
+      }
+
+      function cloneMatrix(m) {
+        return m.map((r) => r.slice());
+      }
+
+      function applyTheme(mode) {
+        state.theme = mode;
+        const prefersDark =
+          window.matchMedia &&
+          window.matchMedia("(prefers-color-scheme: dark)").matches;
+        const resolved =
+          mode === "auto" ? (prefersDark ? "dark" : "light") : mode;
+        document.documentElement.setAttribute("data-theme", resolved);
+        const label =
+          mode === "auto"
+            ? "Theme: Auto"
+            : mode === "dark"
+              ? "Theme: Dark"
+              : "Theme: Light";
+        el.themeToggle.textContent = label;
+        try {
+          localStorage.setItem("matrix_calc_theme", mode);
+        } catch (_) {}
+      }
+
+      function initTheme() {
+        let saved = "auto";
+        try {
+          const v = localStorage.getItem("matrix_calc_theme");
+          if (v === "light" || v === "dark" || v === "auto") saved = v;
+        } catch (_) {}
+        applyTheme(saved);
+        if (window.matchMedia) {
+          window
+            .matchMedia("(prefers-color-scheme: dark)")
+            .addEventListener("change", () => {
+              if (state.theme === "auto") applyTheme("auto");
+            });
+        }
+      }
+
+      function resizeMatrix(which, newRows, newCols) {
+        const src = state[which];
+        const rows = Math.max(MIN_DIM, Math.min(MAX_DIM, newRows));
+        const cols = Math.max(MIN_DIM, Math.min(MAX_DIM, newCols));
+        const next = [];
+        for (let r = 0; r < rows; r++) {
+          const row = [];
+          for (let c = 0; c < cols; c++) {
+            row.push(src[r] && src[r][c] !== undefined ? src[r][c] : 0);
+          }
+          next.push(row);
+        }
+        state[which] = next;
+        renderMatrixEditor(which);
+        updateCompatibility();
+        scheduleCalculate(false);
+      }
+
+      function fillMatrix(which, kind) {
+        const m = state[which];
+        const rows = m.length;
+        const cols = m[0].length;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (kind === "zero") {
+              m[r][c] = 0;
+            } else if (kind === "identity") {
+              m[r][c] = r === c ? 1 : 0;
+            } else if (kind === "random") {
+              m[r][c] = Math.floor(Math.random() * 19) - 9;
+            }
+          }
+        }
+        renderMatrixEditor(which);
+        scheduleCalculate(true);
+      }
+
+      function parseMatrixText(text) {
+        const rawLines = text
+          .split(/[;\n]+/)
+          .map((l) => l.replace(/[\[\],]/g, " ").trim())
+          .filter((l) => l.length > 0);
+        if (rawLines.length === 0) {
+          throw new Error("Paste at least one row of numbers.");
+        }
+        if (rawLines.length > MAX_DIM) {
+          throw new Error(`Maximum ${MAX_DIM} rows supported in UI.`);
+        }
+        const rows = [];
+        let expectedCols = null;
+        for (let r = 0; r < rawLines.length; r++) {
+          const tokens = rawLines[r].split(/\s+/);
+          if (tokens.length > MAX_DIM) {
+            throw new Error(`Maximum ${MAX_DIM} columns supported in UI.`);
+          }
+          if (expectedCols === null) {
+            expectedCols = tokens.length;
+          } else if (tokens.length !== expectedCols) {
+            throw new Error(
+              `Row ${r + 1} has ${tokens.length} column(s), expected ${expectedCols}.`
+            );
+          }
+          const vals = tokens.map((tok, c) => {
+            const num = Number(tok);
+            if (!Number.isFinite(num)) {
+              throw new Error(`Invalid number "${tok}" at row ${r + 1}, col ${c + 1}.`);
+            }
+            return normZero(num);
+          });
+          rows.push(vals);
+        }
+        return rows;
+      }
+
+      function renderMatrixEditor(which) {
+        const mat = state[which];
+        const rows = mat.length;
+        const cols = mat[0].length;
+        const gridEl = which === "a" ? el.gridA : el.gridB;
+        const shapeEl = which === "a" ? el.shapeA : el.shapeB;
+        const rowsVal = which === "a" ? el.aRowsVal : el.bRowsVal;
+        const colsVal = which === "a" ? el.aColsVal : el.bColsVal;
+
+        shapeEl.textContent = `${rows}×${cols}`;
+        rowsVal.textContent = String(rows);
+        colsVal.textContent = String(cols);
+
+        gridEl.innerHTML = "";
+        gridEl.style.gridTemplateColumns = `repeat(${cols}, minmax(52px, 64px))`;
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const inp = document.createElement("input");
+            inp.type = "text";
+            inp.inputMode = "decimal";
+            inp.className = "cell-input";
+            inp.value = formatNum(mat[r][c]);
+            inp.dataset.matrix = which;
+            inp.dataset.row = String(r);
+            inp.dataset.col = String(c);
+            inp.setAttribute(
+              "aria-label",
+              `Matrix ${which.toUpperCase()} row ${r + 1} column ${c + 1}`
+            );
+
+            inp.addEventListener("focus", () => {
+              inp.select();
+            });
+
+            inp.addEventListener("input", () => {
+              const raw = inp.value.trim();
+              if (raw === "" || raw === "-" || raw === "." || raw === "-.") {
+                inp.classList.remove("invalid");
+                return;
+              }
+              const parsed = Number(raw);
+              if (!Number.isFinite(parsed)) {
+                inp.classList.add("invalid");
+                return;
+              }
+              inp.classList.remove("invalid");
+              state[which][r][c] = normZero(parsed);
+              scheduleCalculate(false);
+            });
+
+            inp.addEventListener("blur", () => {
+              const raw = inp.value.trim();
+              if (raw === "") {
+                state[which][r][c] = 0;
+                inp.value = "0";
+                inp.classList.remove("invalid");
+                scheduleCalculate(false);
+                return;
+              }
+              const parsed = Number(raw);
+              if (Number.isFinite(parsed)) {
+                state[which][r][c] = normZero(parsed);
+                inp.value = formatNum(state[which][r][c]);
+                inp.classList.remove("invalid");
+              } else {
+                inp.classList.add("invalid");
+              }
+            });
+
+            inp.addEventListener("keydown", (ev) => {
+              handleCellKeydown(ev, which, r, c, rows, cols);
+            });
+
+            gridEl.appendChild(inp);
+          }
+        }
+      }
+
+      function handleCellKeydown(ev, which, r, c, rows, cols) {
+        let nr = r;
+        let nc = c;
+        if (ev.key === "ArrowUp") {
+          nr = (r - 1 + rows) % rows;
+        } else if (ev.key === "ArrowDown") {
+          nr = (r + 1) % rows;
+        } else if (ev.key === "ArrowLeft" && ev.target.selectionStart === 0 && ev.target.selectionEnd === 0) {
+          nc = (c - 1 + cols) % cols;
+        } else if (ev.key === "ArrowRight" && ev.target.selectionStart === ev.target.value.length) {
+          nc = (c + 1) % cols;
+        } else if (ev.key === "Enter") {
+          ev.preventDefault();
+          const flat = r * cols + c + 1;
+          if (flat < rows * cols) {
+            nr = Math.floor(flat / cols);
+            nc = flat % cols;
+          } else {
+            scheduleCalculate(true);
+            return;
+          }
+        } else {
+          return;
+        }
+
+        ev.preventDefault();
+        const gridEl = which === "a" ? el.gridA : el.gridB;
+        const target = gridEl.querySelector(
+          `input[data-row="${nr}"][data-col="${nc}"]`
+        );
+        if (target) target.focus();
+      }
+
+      function updateLayoutForOp() {
+        const op = state.op;
+        document.querySelectorAll(".op-btn").forEach((btn) => {
+          btn.setAttribute("aria-pressed", btn.dataset.op === op ? "true" : "false");
+        });
+        el.opSymbol.textContent = opSymbols[op];
+
+        if (op === "transpose") {
+          el.workspace.classList.add("single-operand");
+          el.midColumn.classList.add("hidden");
+          el.panelB.classList.add("hidden");
+        } else if (op === "scale") {
+          el.workspace.classList.remove("single-operand");
+          el.midColumn.classList.remove("hidden");
+          el.panelB.classList.remove("hidden");
+          el.swapBtn.classList.add("hidden");
+          el.panelBTitle.textContent = "Scalar k";
+          el.shapeB.classList.add("hidden");
+          el.steppersB.classList.add("hidden");
+          el.actionsB.classList.add("hidden");
+          el.pasteBoxB.classList.remove("open");
+          el.scrollB.classList.add("hidden");
+          el.scalarWrap.classList.remove("hidden");
+        } else {
+          el.workspace.classList.remove("single-operand");
+          el.midColumn.classList.remove("hidden");
+          el.panelB.classList.remove("hidden");
+          el.swapBtn.classList.remove("hidden");
+          el.panelBTitle.textContent = "Matrix B";
+          el.shapeB.classList.remove("hidden");
+          el.steppersB.classList.remove("hidden");
+          el.actionsB.classList.remove("hidden");
+          el.scrollB.classList.remove("hidden");
+          el.scalarWrap.classList.add("hidden");
+        }
+        updateCompatibility();
+      }
+
+      function updateCompatibility() {
+        const ar = state.a.length;
+        const ac = state.a[0].length;
+        const br = state.b.length;
+        const bc = state.b[0].length;
+        const op = state.op;
+
+        el.matchDimsBtn.classList.add("hidden");
+        el.compatBadge.classList.remove("bad");
+
+        if (op === "add" || op === "sub") {
+          const sym = op === "add" ? "+" : "−";
+          if (ar === br && ac === bc) {
+            el.compatBadge.textContent = `${ar}×${ac} ${sym} ${br}×${bc} → ${ar}×${ac}`;
+          } else {
+            el.compatBadge.classList.add("bad");
+            el.compatBadge.textContent = `Mismatch: ${ar}×${ac} vs ${br}×${bc}`;
+            el.matchDimsBtn.textContent = `Match B → ${ar}×${ac}`;
+            el.matchDimsBtn.classList.remove("hidden");
+          }
+        } else if (op === "mul") {
+          if (ac === br) {
+            el.compatBadge.textContent = `${ar}×${ac} × ${br}×${bc} → ${ar}×${bc}`;
+          } else {
+            el.compatBadge.classList.add("bad");
+            el.compatBadge.textContent = `Mismatch: A cols (${ac}) ≠ B rows (${br})`;
+            el.matchDimsBtn.textContent = `Set B rows → ${ac}`;
+            el.matchDimsBtn.classList.remove("hidden");
+          }
+        } else if (op === "scale") {
+          el.compatBadge.textContent = `k · (${ar}×${ac}) → ${ar}×${ac}`;
+        } else {
+          el.compatBadge.textContent = `(${ar}×${ac})ᵀ → ${ac}×${ar}`;
+        }
+      }
+
+      function hasInvalidInputs() {
+        if (document.querySelector(".cell-input.invalid")) {
+          return "Fix highlighted invalid number cells before calculating.";
+        }
+        if (state.op === "scale") {
+          const k = Number(el.scalarInput.value.trim());
+          if (!Number.isFinite(k) || el.scalarInput.value.trim() === "") {
+            return "Enter a valid finite scalar value k.";
+          }
+          state.scalar = normZero(k);
+        }
+        return null;
+      }
+
+      function scheduleCalculate(immediate) {
+        if (debounceTimer) {
+          clearTimeout(debounceTimer);
+          debounceTimer = null;
+        }
+        if (immediate) {
+          runCalculation(true);
+        } else {
+          debounceTimer = setTimeout(() => runCalculation(false), 120);
+        }
+      }
+
+      async function runCalculation(recordHistory) {
+        const inputErr = hasInvalidInputs();
+        if (inputErr) {
+          showResultError(inputErr);
+          return;
+        }
+
+        if (activeAbort) {
+          activeAbort.abort();
+        }
+        activeAbort = new AbortController();
+
+        const payload = {
+          op: state.op,
+          a: state.a,
+        };
+        if (state.op === "add" || state.op === "sub" || state.op === "mul") {
+          payload.b = state.b;
+        } else if (state.op === "scale") {
+          payload.scalar = state.scalar;
+        }
+
+        try {
+          const resp = await fetch("/api/calculate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+            signal: activeAbort.signal,
+          });
+          const data = await resp.json();
+          if (!resp.ok || !data.ok) {
+            showResultError(data.error || "Calculation failed.");
+            return;
+          }
+          el.engineStatus.textContent = "Rust engine connected";
+          showResultSuccess(data, recordHistory);
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+          el.engineStatus.textContent = "Backend unreachable";
+          showResultError("Could not reach the Rust server at /api/calculate.");
+        }
+      }
+
+      function showResultError(msg) {
+        state.result = null;
+        lastFormatted = "";
+        clearHighlights();
+        el.resultError.textContent = msg;
+        el.resultError.classList.remove("hidden");
+        el.resultScroll.classList.add("hidden");
+        el.resultShape.textContent = "—";
+        el.elapsedBadge.textContent = "";
+        el.sendToABtn.disabled = true;
+        el.sendToBBtn.disabled = true;
+        el.copyBtn.disabled = true;
+        el.inspector.textContent = "Fix dimensions or inputs to inspect result cells.";
+      }
+
+      function showResultSuccess(res, recordHistory) {
+        state.result = res.data;
+        state.activeCell = null;
+        lastFormatted = res.formatted || "";
+        clearHighlights();
+
+        el.resultError.classList.add("hidden");
+        el.resultScroll.classList.remove("hidden");
+        el.resultShape.textContent = `${res.rows}×${res.cols}`;
+        el.elapsedBadge.textContent = `Rust: ${res.elapsed_us} µs`;
+        el.sendToABtn.disabled = false;
+        el.sendToBBtn.disabled = false;
+        el.copyBtn.disabled = false;
+
+        el.resultGrid.innerHTML = "";
+        el.resultGrid.style.gridTemplateColumns = `repeat(${res.cols}, minmax(64px, auto))`;
+
+        for (let r = 0; r < res.rows; r++) {
+          for (let c = 0; c < res.cols; c++) {
+            const cell = document.createElement("div");
+            cell.className = "result-grid-cell";
+            cell.tabIndex = 0;
+            cell.textContent = formatNum(res.data[r][c]);
+            cell.dataset.row = String(r);
+            cell.dataset.col = String(c);
+
+            cell.addEventListener("mouseenter", () => {
+              if (!state.activeCell) inspectCell(r, c, false);
+            });
+            cell.addEventListener("mouseleave", () => {
+              if (!state.activeCell) {
+                clearHighlights();
+                el.inspector.textContent =
+                  "Hover or click any result cell to inspect the contributing terms.";
+              }
+            });
+            cell.addEventListener("click", () => {
+              if (
+                state.activeCell &&
+                state.activeCell.r === r &&
+                state.activeCell.c === c
+              ) {
+                state.activeCell = null;
+                clearHighlights();
+                el.inspector.textContent =
+                  "Hover or click any result cell to inspect the contributing terms.";
+              } else {
+                state.activeCell = { r, c };
+                inspectCell(r, c, true);
+              }
+            });
+            cell.addEventListener("keydown", (ev) => {
+              if (ev.key === "Enter" || ev.key === " ") {
+                ev.preventDefault();
+                cell.click();
+              }
+            });
+
+            el.resultGrid.appendChild(cell);
+          }
+        }
+
+        el.inspector.textContent =
+          "Hover or click any result cell to inspect the contributing terms.";
+
+        if (recordHistory) {
+          pushHistory(res);
+        }
+      }
+
+      function clearHighlights() {
+        document
+          .querySelectorAll(".cell-input.hl-row, .cell-input.hl-col, .cell-input.hl-both")
+          .forEach((n) => n.classList.remove("hl-row", "hl-col", "hl-both"));
+        document
+          .querySelectorAll(".result-grid-cell.active")
+          .forEach((n) => n.classList.remove("active"));
+      }
+
+      function inspectCell(r, c, locked) {
+        clearHighlights();
+        const resCell = el.resultGrid.querySelector(
+          `.result-grid-cell[data-row="${r}"][data-col="${c}"]`
+        );
+        if (resCell) resCell.classList.add("active");
+
+        const op = state.op;
+        const valStr = formatNum(state.result[r][c]);
+        let expr = "";
+
+        if (op === "add" || op === "sub") {
+          const sym = op === "add" ? "+" : "−";
+          const aCell = el.gridA.querySelector(`input[data-row="${r}"][data-col="${c}"]`);
+          const bCell = el.gridB.querySelector(`input[data-row="${r}"][data-col="${c}"]`);
+          if (aCell) aCell.classList.add("hl-both");
+          if (bCell) bCell.classList.add("hl-both");
+          expr = `C[${r + 1},${c + 1}] = ${formatNum(state.a[r][c])} ${sym} ${formatNum(
+            state.b[r][c]
+          )} = ${valStr}`;
+        } else if (op === "mul") {
+          const kLen = state.a[0].length;
+          const terms = [];
+          for (let k = 0; k < kLen; k++) {
+            const aCell = el.gridA.querySelector(`input[data-row="${r}"][data-col="${k}"]`);
+            const bCell = el.gridB.querySelector(`input[data-row="${k}"][data-col="${c}"]`);
+            if (aCell) aCell.classList.add("hl-row");
+            if (bCell) bCell.classList.add("hl-col");
+            terms.push(`(${formatNum(state.a[r][k])} × ${formatNum(state.b[k][c])})`);
+          }
+          expr = `C[${r + 1},${c + 1}] = ${terms.join(" + ")} = ${valStr}`;
+        } else if (op === "scale") {
+          const aCell = el.gridA.querySelector(`input[data-row="${r}"][data-col="${c}"]`);
+          if (aCell) aCell.classList.add("hl-both");
+          expr = `C[${r + 1},${c + 1}] = ${formatNum(state.scalar)} × ${formatNum(
+            state.a[r][c]
+          )} = ${valStr}`;
+        } else if (op === "transpose") {
+          const aCell = el.gridA.querySelector(`input[data-row="${c}"][data-col="${r}"]`);
+          if (aCell) aCell.classList.add("hl-both");
+          expr = `C[${r + 1},${c + 1}] = A[${c + 1},${r + 1}] = ${valStr}`;
+        }
+
+        el.inspector.innerHTML = "";
+        const strong = document.createElement("strong");
+        strong.textContent = expr;
+        el.inspector.appendChild(strong);
+        if (locked) {
+          const note = document.createElement("span");
+          note.textContent = "  (pinned — click again to unlock)";
+          el.inspector.appendChild(note);
+        }
+      }
+
+      function pushHistory(res) {
+        const ar = state.a.length;
+        const ac = state.a[0].length;
+        const br = state.b.length;
+        const bc = state.b[0].length;
+        let label = "";
+        if (state.op === "add") label = `A(${ar}×${ac}) + B(${br}×${bc}) → ${res.rows}×${res.cols}`;
+        else if (state.op === "sub") label = `A(${ar}×${ac}) − B(${br}×${bc}) → ${res.rows}×${res.cols}`;
+        else if (state.op === "mul") label = `A(${ar}×${ac}) × B(${br}×${bc}) → ${res.rows}×${res.cols}`;
+        else if (state.op === "scale") label = `${formatNum(state.scalar)} · A(${ar}×${ac})`;
+        else label = `A(${ar}×${ac})ᵀ → ${res.rows}×${res.cols}`;
+
+        state.history.unshift({
+          label,
+          op: state.op,
+          a: cloneMatrix(state.a),
+          b: cloneMatrix(state.b),
+          scalar: state.scalar,
+        });
+        if (state.history.length > 8) {
+          state.history.pop();
+        }
+        renderHistory();
+      }
+
+      function renderHistory() {
+        el.historyCount.textContent = String(state.history.length);
+        el.historyList.innerHTML = "";
+        if (state.history.length === 0) {
+          const span = document.createElement("span");
+          span.className = "muted";
+          span.textContent = "No calculations recorded yet.";
+          el.historyList.appendChild(span);
+          return;
+        }
+        state.history.forEach((item) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "history-chip";
+          btn.textContent = item.label;
+          btn.addEventListener("click", () => {
+            state.op = item.op;
+            state.a = cloneMatrix(item.a);
+            state.b = cloneMatrix(item.b);
+            state.scalar = item.scalar;
+            el.scalarInput.value = formatNum(item.scalar);
+            renderMatrixEditor("a");
+            renderMatrixEditor("b");
+            updateLayoutForOp();
+            runCalculation(false);
+          });
+          el.historyList.appendChild(btn);
+        });
+      }
+
+      function wireEvents() {
+        el.themeToggle.addEventListener("click", () => {
+          const order = ["auto", "light", "dark"];
+          const next = order[(order.indexOf(state.theme) + 1) % order.length];
+          applyTheme(next);
+        });
+
+        document.querySelectorAll(".op-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.op = btn.dataset.op;
+            updateLayoutForOp();
+            scheduleCalculate(true);
+          });
+        });
+
+        document.querySelectorAll("button[data-dim]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const [which, axis, dir] = btn.dataset.dim.split("-");
+            const curRows = state[which].length;
+            const curCols = state[which][0].length;
+            const delta = dir === "inc" ? 1 : -1;
+            if (axis === "rows") resizeMatrix(which, curRows + delta, curCols);
+            else resizeMatrix(which, curRows, curCols + delta);
+          });
+        });
+
+        document.querySelectorAll("button[data-fill]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const [which, kind] = btn.dataset.fill.split(":");
+            fillMatrix(which, kind);
+          });
+        });
+
+        document.querySelectorAll("button[data-paste-toggle]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const which = btn.dataset.pasteToggle;
+            const box = which === "a" ? el.pasteBoxA : el.pasteBoxB;
+            const err = which === "a" ? el.pasteErrA : el.pasteErrB;
+            err.textContent = "";
+            box.classList.toggle("open");
+            if (box.classList.contains("open")) {
+              (which === "a" ? el.pasteInputA : el.pasteInputB).focus();
+            }
+          });
+        });
+
+        document.querySelectorAll("button[data-paste-cancel]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const which = btn.dataset.pasteCancel;
+            (which === "a" ? el.pasteBoxA : el.pasteBoxB).classList.remove("open");
+          });
+        });
+
+        document.querySelectorAll("button[data-paste-apply]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const which = btn.dataset.pasteApply;
+            const input = which === "a" ? el.pasteInputA : el.pasteInputB;
+            const err = which === "a" ? el.pasteErrA : el.pasteErrB;
+            const box = which === "a" ? el.pasteBoxA : el.pasteBoxB;
+            try {
+              const parsed = parseMatrixText(input.value);
+              state[which] = parsed;
+              err.textContent = "";
+              box.classList.remove("open");
+              renderMatrixEditor(which);
+              updateCompatibility();
+              scheduleCalculate(true);
+            } catch (e) {
+              err.textContent = e.message;
+            }
+          });
+        });
+
+        el.swapBtn.addEventListener("click", () => {
+          const tmp = state.a;
+          state.a = state.b;
+          state.b = tmp;
+          renderMatrixEditor("a");
+          renderMatrixEditor("b");
+          updateCompatibility();
+          scheduleCalculate(true);
+        });
+
+        el.matchDimsBtn.addEventListener("click", () => {
+          const ar = state.a.length;
+          const ac = state.a[0].length;
+          if (state.op === "add" || state.op === "sub") {
+            resizeMatrix("b", ar, ac);
+          } else if (state.op === "mul") {
+            resizeMatrix("b", ac, state.b[0].length);
+          }
+          scheduleCalculate(true);
+        });
+
+        el.calcNowBtn.addEventListener("click", () => {
+          scheduleCalculate(true);
+        });
+
+        el.scalarInput.addEventListener("input", () => {
+          scheduleCalculate(false);
+        });
+
+        document.querySelectorAll("button[data-scalar]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            el.scalarInput.value = btn.dataset.scalar;
+            state.scalar = Number(btn.dataset.scalar);
+            scheduleCalculate(true);
+          });
+        });
+
+        el.sendToABtn.addEventListener("click", () => {
+          if (!state.result) return;
+          state.a = cloneMatrix(state.result);
+          renderMatrixEditor("a");
+          updateCompatibility();
+          scheduleCalculate(false);
+        });
+
+        el.sendToBBtn.addEventListener("click", () => {
+          if (!state.result) return;
+          state.b = cloneMatrix(state.result);
+          renderMatrixEditor("b");
+          updateCompatibility();
+          scheduleCalculate(false);
+        });
+
+        el.copyBtn.addEventListener("click", async () => {
+          if (!lastFormatted) return;
+          try {
+            await navigator.clipboard.writeText(lastFormatted);
+            el.copyBtn.textContent = "Copied!";
+          } catch (_) {
+            const ta = document.createElement("textarea");
+            ta.value = lastFormatted;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            el.copyBtn.textContent = "Copied!";
+          }
+          setTimeout(() => {
+            el.copyBtn.textContent = "Copy";
+          }, 1200);
+        });
+
+        el.clearHistoryBtn.addEventListener("click", () => {
+          state.history = [];
+          renderHistory();
+        });
+      }
+
+      initTheme();
+      wireEvents();
+      renderMatrixEditor("a");
+      renderMatrixEditor("b");
+      updateLayoutForOp();
+      runCalculation(true);
+    })();
+  </script>
+</body>
+</html>

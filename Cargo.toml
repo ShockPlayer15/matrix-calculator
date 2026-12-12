@@ -1,0 +1,15 @@
+[package]
+name = "matrix_calculator"
+version = "0.1.0"
+edition = "2021"
+description = "A native desktop GUI and CLI matrix calculator supporting addition, subtraction, multiplication, scaling, and transposition."
+
+[dependencies]
+eframe = { version = "0.31.1", default-features = false, features = ["default_fonts", "glow"] }
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+eframe = { version = "0.31.1", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
+
+[profile.release]
+strip = true
+lto = true
