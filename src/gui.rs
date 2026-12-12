@@ -92,12 +92,23 @@ impl EditableMatrix {
 
     /// Returns the text stored at `(r, c)`.
     pub fn get_text(&self, r: usize, c: usize) -> &str {
-        &self.cells[r * self.cols + c]
+        if r >= self.rows || c >= self.cols {
+            return "";
+        }
+        self.cells
+            .get(r * self.cols + c)
+            .map(String::as_str)
+            .unwrap_or("")
     }
 
     /// Updates the text stored at `(r, c)`.
     pub fn set_text(&mut self, r: usize, c: usize, value: String) {
-        self.cells[r * self.cols + c] = value;
+        if r >= self.rows || c >= self.cols {
+            return;
+        }
+        if let Some(cell) = self.cells.get_mut(r * self.cols + c) {
+            *cell = value;
+        }
     }
 
     /// Returns whether cell `(r, c)` currently parses as a finite `f64` (empty counts as invalid while editing? No, empty parses as invalid unless blurred/filled).
@@ -286,6 +297,11 @@ impl MatrixApp {
                     self.selected_cell = None;
                 }
             }
+            if let Some((hr, hc)) = self.hovered_cell {
+                if hr >= res.rows() || hc >= res.cols() {
+                    self.hovered_cell = None;
+                }
+            }
             if record_history {
                 let label = match self.op {
                     Operation::Add => format!(
@@ -346,6 +362,7 @@ impl MatrixApp {
             }
         } else {
             self.selected_cell = None;
+            self.hovered_cell = None;
         }
 
         self.result = computed;
@@ -371,6 +388,7 @@ impl MatrixApp {
 
     /// Resizes matrix `slot` and refreshes the calculation.
     pub fn resize(&mut self, slot: MatrixSlot, new_rows: usize, new_cols: usize) {
+        self.hovered_cell = None;
         self.slot_mut(slot).resize(new_rows, new_cols);
         self.recalculate(false);
     }
@@ -726,6 +744,13 @@ impl Palette {
 
 impl eframe::App for MatrixApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.draw_ui(ctx);
+    }
+}
+
+impl MatrixApp {
+    /// Renders one frame of the Matrix Calculator UI into `ctx`.
+    pub fn draw_ui(&mut self, ctx: &egui::Context) {
         ctx.set_visuals(if self.dark_mode {
             egui::Visuals::dark()
         } else {
@@ -792,9 +817,7 @@ impl eframe::App for MatrixApp {
             });
         });
     }
-}
 
-impl MatrixApp {
     fn render_toolbar(&mut self, ui: &mut egui::Ui, pal: &Palette) {
         Frame::group(ui.style())
             .corner_radius(CornerRadius::same(8))
@@ -951,11 +974,11 @@ impl MatrixApp {
             MatrixSlot::A => "Matrix A",
             MatrixSlot::B => "Matrix B",
         };
-        let (rows, cols) = match slot {
+        let (header_rows, header_cols) = match slot {
             MatrixSlot::A => (self.a.rows, self.a.cols),
             MatrixSlot::B => (self.b.rows, self.b.cols),
         };
-        let inspect = self.active_inspect_cell();
+        let mut pending_resize: Option<(usize, usize)> = None;
 
         Frame::group(ui.style())
             .corner_radius(CornerRadius::same(8))
@@ -967,7 +990,7 @@ impl MatrixApp {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(title).strong().size(15.0));
                     ui.label(
-                        RichText::new(format!("{rows}×{cols}"))
+                        RichText::new(format!("{header_rows}×{header_cols}"))
                             .monospace()
                             .size(12.0)
                             .color(pal.muted),
@@ -975,28 +998,44 @@ impl MatrixApp {
 
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         // Columns stepper.
-                        if ui.small_button("+").clicked() {
-                            self.resize(slot, rows, cols + 1);
+                        if ui
+                            .add_enabled(header_cols < MAX_DIM, egui::Button::new("+").small())
+                            .clicked()
+                        {
+                            pending_resize = Some((header_rows, header_cols + 1));
                         }
-                        ui.label(RichText::new(format!("{cols}")).monospace());
-                        if ui.small_button("−").clicked() {
-                            self.resize(slot, rows, cols.saturating_sub(1));
+                        ui.label(RichText::new(format!("{header_cols}")).monospace());
+                        if ui
+                            .add_enabled(header_cols > MIN_DIM, egui::Button::new("−").small())
+                            .clicked()
+                        {
+                            pending_resize = Some((header_rows, header_cols.saturating_sub(1)));
                         }
                         ui.label(RichText::new("C:").size(12.0).color(pal.muted));
 
                         ui.add_space(6.0);
 
                         // Rows stepper.
-                        if ui.small_button("+").clicked() {
-                            self.resize(slot, rows + 1, cols);
+                        if ui
+                            .add_enabled(header_rows < MAX_DIM, egui::Button::new("+").small())
+                            .clicked()
+                        {
+                            pending_resize = Some((header_rows + 1, header_cols));
                         }
-                        ui.label(RichText::new(format!("{rows}")).monospace());
-                        if ui.small_button("−").clicked() {
-                            self.resize(slot, rows.saturating_sub(1), cols);
+                        ui.label(RichText::new(format!("{header_rows}")).monospace());
+                        if ui
+                            .add_enabled(header_rows > MIN_DIM, egui::Button::new("−").small())
+                            .clicked()
+                        {
+                            pending_resize = Some((header_rows.saturating_sub(1), header_cols));
                         }
                         ui.label(RichText::new("R:").size(12.0).color(pal.muted));
                     });
                 });
+
+                if let Some((nr, nc)) = pending_resize {
+                    self.resize(slot, nr, nc);
+                }
 
                 ui.add_space(6.0);
 
@@ -1020,6 +1059,13 @@ impl MatrixApp {
 
                 ui.add_space(8.0);
 
+                // Re-read live dimensions after any resize/preset before rendering the cell grid.
+                let (rows, cols) = match slot {
+                    MatrixSlot::A => (self.a.rows, self.a.cols),
+                    MatrixSlot::B => (self.b.rows, self.b.cols),
+                };
+                let inspect = self.active_inspect_cell();
+
                 // Matrix input grid with painted mathematical brackets.
                 egui::ScrollArea::horizontal()
                     .id_salt(("matrix_scroll", title))
@@ -1028,7 +1074,7 @@ impl MatrixApp {
                         let mut enter_pressed = false;
                         let grid_resp = ui.horizontal(|ui| {
                             ui.add_space(10.0);
-                            egui::Grid::new(("matrix_grid", title))
+                            egui::Grid::new(("matrix_grid", title, rows, cols))
                                 .spacing([6.0, 6.0])
                                 .show(ui, |ui| {
                                     for r in 0..rows {
@@ -1055,6 +1101,7 @@ impl MatrixApp {
                                             };
 
                                             let edit = TextEdit::singleline(&mut text)
+                                                .id(ui.make_persistent_id(("cell", title, r, c)))
                                                 .font(FontId::monospace(13.0))
                                                 .horizontal_align(Align::Max)
                                                 .desired_width(52.0)
@@ -1192,9 +1239,9 @@ impl MatrixApp {
                             .show(ui, |ui| {
                                 let grid_resp = ui.horizontal(|ui| {
                                     ui.add_space(10.0);
-                                    egui::Grid::new("result_grid").spacing([6.0, 6.0]).show(
-                                        ui,
-                                        |ui| {
+                                    egui::Grid::new(("result_grid", res.rows(), res.cols()))
+                                        .spacing([6.0, 6.0])
+                                        .show(ui, |ui| {
                                             for r in 0..res.rows() {
                                                 for c in 0..res.cols() {
                                                     let val = res.get(r, c).unwrap_or(0.0);
@@ -1224,8 +1271,7 @@ impl MatrixApp {
                                                 }
                                                 ui.end_row();
                                             }
-                                        },
-                                    );
+                                        });
                                     ui.add_space(10.0);
                                 });
                                 paint_brackets(ui, grid_resp.response.rect, pal.bracket);
@@ -1578,5 +1624,106 @@ mod tests {
 
         assert_eq!(format_display_number(-0.0), "0");
         assert_eq!(format_display_number(0.1 + 0.2), "0.3");
+    }
+
+    fn collect_text_centers(shape: &egui::Shape, target: &str, out: &mut Vec<Pos2>) {
+        match shape {
+            egui::Shape::Text(text_shape) => {
+                if text_shape.galley.text() == target {
+                    out.push(text_shape.visual_bounding_rect().center());
+                }
+            }
+            egui::Shape::Vec(shapes) => {
+                for s in shapes {
+                    collect_text_centers(s, target, out);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn run_frame(ctx: &egui::Context, app: &mut MatrixApp, events: Vec<egui::Event>) -> Vec<Pos2> {
+        let raw_input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                Pos2::ZERO,
+                Vec2::new(1024.0, 768.0),
+            )),
+            events,
+            ..Default::default()
+        };
+        let output = ctx.run(raw_input, |ctx| app.draw_ui(ctx));
+        let mut minus_centers = Vec::new();
+        for clipped in &output.shapes {
+            collect_text_centers(&clipped.shape, "−", &mut minus_centers);
+        }
+        minus_centers.sort_by(|a, b| a.x.total_cmp(&b.x));
+        minus_centers
+    }
+
+    fn click_at(ctx: &egui::Context, app: &mut MatrixApp, pos: Pos2) -> Vec<Pos2> {
+        let _ = run_frame(
+            ctx,
+            app,
+            vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+        run_frame(
+            ctx,
+            app,
+            vec![egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        )
+    }
+
+    #[test]
+    fn headless_ui_row_and_col_reduction_does_not_panic() {
+        let ctx = egui::Context::default();
+        let mut app = MatrixApp::new();
+        app.resize(MatrixSlot::A, 3, 3);
+        app.resize(MatrixSlot::B, 3, 3);
+
+        let _ = run_frame(&ctx, &mut app, vec![]);
+        let centers = run_frame(&ctx, &mut app, vec![]);
+        assert_eq!(centers.len(), 4, "expected 4 '−' stepper buttons");
+
+        // Matrix A: centers[0] = R '−', centers[1] = C '−'.
+        // Matrix B: centers[2] = R '−', centers[3] = C '−'.
+        let centers = click_at(&ctx, &mut app, centers[0]);
+        assert_eq!((app.a.rows, app.a.cols), (2, 3));
+
+        let centers = click_at(&ctx, &mut app, centers[1]);
+        assert_eq!((app.a.rows, app.a.cols), (2, 2));
+
+        let centers = click_at(&ctx, &mut app, centers[0]);
+        assert_eq!((app.a.rows, app.a.cols), (1, 2));
+
+        let centers = click_at(&ctx, &mut app, centers[1]);
+        assert_eq!((app.a.rows, app.a.cols), (1, 1));
+
+        // Clicking disabled '−' at 1x1 must remain 1x1 and not panic.
+        let centers = click_at(&ctx, &mut app, centers[0]);
+        let centers = click_at(&ctx, &mut app, centers[1]);
+        assert_eq!((app.a.rows, app.a.cols), (1, 1));
+
+        // Shrink Matrix B from 3x3 down to 1x1 as well.
+        let centers = click_at(&ctx, &mut app, centers[2]);
+        assert_eq!((app.b.rows, app.b.cols), (2, 3));
+        let centers = click_at(&ctx, &mut app, centers[3]);
+        assert_eq!((app.b.rows, app.b.cols), (2, 2));
+        let centers = click_at(&ctx, &mut app, centers[2]);
+        assert_eq!((app.b.rows, app.b.cols), (1, 2));
+        let _ = click_at(&ctx, &mut app, centers[3]);
+        assert_eq!((app.b.rows, app.b.cols), (1, 1));
     }
 }
