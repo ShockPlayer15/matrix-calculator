@@ -1,1 +1,5 @@
 /target/
+/android/build/
+/android/keystore/
+/android/rust-jni/target/
+*.idsig

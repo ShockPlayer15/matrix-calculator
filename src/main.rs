@@ -20,13 +20,23 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
     if args.is_empty() || matches!(args[0].as_str(), "gui" | "ui") {
-        if let Err(err) = matrix_calculator::gui::run_native() {
+        #[cfg(feature = "desktop")]
+        {
+            if let Err(err) = matrix_calculator::gui::run_native() {
+                #[cfg(target_os = "windows")]
+                attach_parent_console();
+                eprintln!("Error: {err}");
+                return ExitCode::FAILURE;
+            }
+            return ExitCode::SUCCESS;
+        }
+        #[cfg(not(feature = "desktop"))]
+        {
             #[cfg(target_os = "windows")]
             attach_parent_console();
-            eprintln!("Error: {err}");
+            eprintln!("Error: built without the 'desktop' GUI feature. Pass 'cli', 'web', or a calculation subcommand.");
             return ExitCode::FAILURE;
         }
-        return ExitCode::SUCCESS;
     }
 
     #[cfg(target_os = "windows")]

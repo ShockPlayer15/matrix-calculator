@@ -1,0 +1,18 @@
+[package]
+name = "matrix_calculator_jni"
+version = "0.1.2"
+edition = "2021"
+description = "JNI bridge exposing the Rust Matrix Calculator engine to Android."
+
+[lib]
+name = "matrix_calculator_jni"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+matrix_calculator = { path = "../..", default-features = false }
+jni = { version = "0.21.1", default-features = false }
+
+[profile.release]
+strip = true
+lto = true
+opt-level = "s"
